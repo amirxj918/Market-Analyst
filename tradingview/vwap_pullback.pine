@@ -1,0 +1,64 @@
+// VWAP Pullback - the same rules as analyst/setups.py, running on TradingView's live data.
+// Paste into the Pine Editor, save, add to a 1-minute MNQ1! chart.
+// Alerts: create one alert on this indicator with "Any alert() function call" and, for Futures
+// Analyst, a webhook URL pointing at `python -m analyst webhook` (see README).
+//@version=6
+indicator("VWAP Pullback (Market Analyst)", overlay = true, max_labels_count = 200, max_lines_count = 50)
+
+riskPerTrade = input.float(100, "Risk per trade ($)", minval = 1)
+targetR      = input.float(1.5, "Target (R)", minval = 0.5, step = 0.25)
+stopAtr      = input.float(1.5, "Minimum stop (x 1-minute ATR)", minval = 0.5, step = 0.25)
+zoneAtr      = input.float(0.25, "VWAP touch zone (x ATR)", minval = 0, step = 0.05)
+trendBars    = input.int(10, "Trend lookback (bars)", minval = 2)
+trendMin     = input.int(8, "Closes on the bias side of VWAP", minval = 1)
+useEma       = input.bool(true, "Require EMA 9 / EMA 21 agreement")
+swingBars    = input.int(5, "Swing lookback (bars)", minval = 1)
+padTicks     = input.int(2, "Stop pad beyond swing (ticks)", minval = 0)
+window       = input.session("0945-1530", "Entry window (New York time)")
+secret       = input.string("", "Webhook secret (from `python -m analyst webhook`)")
+
+vwap  = ta.vwap(hlc3)
+atr   = ta.atr(14)
+ema9  = ta.ema(close, 9)
+ema21 = ta.ema(close, 21)
+above = math.sum(close > vwap ? 1 : 0, trendBars)
+below = math.sum(close < vwap ? 1 : 0, trendBars)
+longBias  = above >= trendMin and (not useEma or ema9 > ema21)
+shortBias = below >= trendMin and (not useEma or ema9 < ema21)
+inWindow  = not na(time(timeframe.period, window, "America/New_York"))
+
+longTrig  = inWindow and longBias and low <= vwap + zoneAtr * atr and close > vwap and close > open
+shortTrig = inWindow and shortBias and high >= vwap - zoneAtr * atr and close < vwap and close < open
+side = longTrig ? 1 : shortTrig ? -1 : 0
+
+// Stop beyond the swing, never tighter than the ATR floor, rounded up to a whole tick.
+swingLow  = ta.lowest(low, swingBars)
+swingHigh = ta.highest(high, swingBars)
+pad       = padTicks * syminfo.mintick
+structure = side > 0 ? close - (swingLow - pad) : (swingHigh + pad) - close
+dist      = math.ceil(math.max(structure, stopAtr * atr) / syminfo.mintick - 1e-9) * syminfo.mintick
+contracts = side != 0 ? math.floor(riskPerTrade / (dist * syminfo.pointvalue) + 1e-9) : 0
+valid     = side != 0 and contracts >= 1 and barstate.isconfirmed
+stopPx    = close - side * dist
+targetPx  = close + side * dist * targetR
+
+plot(ema21, "EMA 21", color = color.new(color.orange, 30), linewidth = 1)
+plotshape(valid and side > 0, "Long setup", shape.triangleup, location.belowbar, color.new(color.teal, 0), size = size.small)
+plotshape(valid and side < 0, "Short setup", shape.triangledown, location.abovebar, color.new(color.red, 0), size = size.small)
+// A trigger whose correct stop costs more than the per-trade risk at 1 contract: skip it.
+plotshape(side != 0 and contracts < 1 and barstate.isconfirmed, "Skipped (stop too wide)", shape.xcross,
+     side > 0 ? location.belowbar : location.abovebar, color.new(color.gray, 0), size = size.tiny)
+
+if valid
+    txt = (side > 0 ? "LONG " : "SHORT ") + str.tostring(contracts) + " @ " + str.tostring(close, format.mintick) +
+         "\nSL " + str.tostring(stopPx, format.mintick) + " (" + str.tostring(dist) + " pts)" +
+         "\nTP " + str.tostring(targetPx, format.mintick)
+    label.new(bar_index, side > 0 ? low : high, txt, style = side > 0 ? label.style_label_up : label.style_label_down,
+         color = color.new(side > 0 ? color.teal : color.red, 20), textcolor = color.white, size = size.small)
+    line.new(bar_index, stopPx, bar_index + 15, stopPx, color = color.red, style = line.style_dashed)
+    line.new(bar_index, targetPx, bar_index + 15, targetPx, color = color.teal, style = line.style_dashed)
+    msg = '{"secret":"' + secret + '","ticker":"' + syminfo.ticker + '","time":' + str.tostring(time) +
+         ',"side":' + str.tostring(side) + ',"entry":' + str.tostring(close, format.mintick) +
+         ',"stop":' + str.tostring(stopPx, format.mintick) + ',"target":' + str.tostring(targetPx, format.mintick) +
+         ',"contracts":' + str.tostring(contracts) + ',"stop_points":' + str.tostring(dist) + '}'
+    alert(msg, alert.freq_once_per_bar_close)

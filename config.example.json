@@ -1,0 +1,6 @@
+{
+  "model": "claude-opus-5-5",
+  "mac_notifications": true,
+  "ntfy_topic": null,
+  "ntfy_server": "https://ntfy.sh"
+}

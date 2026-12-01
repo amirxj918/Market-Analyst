@@ -1,0 +1,8 @@
+anthropic==0.125.0
+feedparser==6.0.12
+pandas==2.3.3
+pydantic==2.13.5
+requests==2.32.5
+yfinance==1.2.0
+pywebview==6.2.1
+qrcode==8.2

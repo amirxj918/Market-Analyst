@@ -1,0 +1,18 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Personal data - never commit (settings and API key live in ~/Library/Application Support/Market Analyst)
+config.json
+data/
+*.db
+guard.json
+
+# macOS
+.DS_Store
+
+# Personal notes and trading plan - kept local
+notes/
+docs/trading-rules.md
