@@ -33,6 +33,19 @@ sentence quoting a number that isn't in the data is deleted before you see it.
 
 *Real (delayed) market data from Nov 30, 2026, with the AI brief off so nothing shown is staged.*
 
+## Why I built this as a finance major
+
+I'm a finance student at Rutgers Business School (Class of 2027), not a computer science major. I paper
+trade futures, and I kept running into the same thing: trading tools, social media "strategies" and AI
+chatbots that sound certain but never show their evidence. My investments and statistics coursework
+taught me to ask two questions about any claim: compared with what, and how sure are we?
+
+So I built the tool I wanted, one that treats every signal as a claim to be tested. That's the same
+discipline finance asks for everywhere else: check the numbers, compare against a baseline, and don't
+trust a result until the sample is big enough. Building it with an AI coding assistant meant my job was
+the part a finance person should own: deciding what to measure, how to test it, and what counts as
+evidence. It also showed me firsthand where AI helps in finance and where it needs guardrails.
+
 ## What I found
 
 The most useful result is a negative one. On 74 sessions of 5-minute bars (Aug 17 – Nov 27, 2026),
@@ -133,7 +146,7 @@ Requires macOS with Python 3.9+ and, for AI briefs, an
 [Anthropic API key](https://console.anthropic.com).
 
 ```bash
-git clone <this repo> && cd market-analyst
+git clone <this repo> && cd Market-Analyst
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m analyst.gui          # the app window
 ./build_app.sh                           # or build a double-clickable "Market Analyst.app"
